@@ -2,7 +2,10 @@ import asyncio
 import os
 import sys
 
+from dotenv import load_dotenv
 import chainlit as cl
+from chainlit.data.sql_alchemy import SQLAlchemyDataLayer
+from chainlit.types import ThreadDict
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
@@ -10,12 +13,28 @@ from psycopg_pool import AsyncConnectionPool
 
 from graph import create_workflow
 
+# Load .env variables
+load_dotenv()
+
 if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 pool: AsyncConnectionPool | None = None
 workflow = None
+
+@cl.password_auth_callback
+def auth_callback(username: str, password: str):
+    if (username, password) == ("admin", "admin"):
+        return cl.User(identifier="admin", metadata={"role": "admin"})
+    return None
+
+@cl.data_layer
+def data_layer():
+     asyncpg_url = os.environ["DDATABASE_URL"].replace(
+          "postgresql://", "postgresql+asyncpg://", 1
+     )
+     return SQLAlchemyDataLayer(conninfo=asyncpg_url)
 
 @cl.on_app_startup
 async def on_startup():
@@ -48,6 +67,12 @@ async def on_start():
     config = {"configurable": {"thread_id": thread_id}}
     cl.user_session.set("config", config)
 
+@cl.on_chat_resume
+async def on_resume(thread: ThreadDict):
+    thread_id = thread["id"]
+    config = {"configurable": {"thread_id": thread_id}}
+    cl.user_session.set("config", config)
+     
 @cl.on_message
 async def on_message(message: cl.Message):
     config = cl.user_session.get("config")
