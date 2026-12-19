@@ -54,7 +54,7 @@ async def on_startup():
     await pool.open()
     checkpointer = AsyncPostgresSaver(pool)
     await checkpointer.setup()
-    workflow = create_workflow(checkpointer)
+    workflow = await create_workflow(checkpointer)
 
 @cl.on_app_shutdown
 async def on_shutdown():

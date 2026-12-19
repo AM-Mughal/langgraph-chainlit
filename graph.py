@@ -3,22 +3,13 @@ from typing import Literal
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import RemoveMessage, HumanMessage, AIMessage, ToolMessage, SystemMessage
+from langgraph.prebuilt import ToolNode
 from langgraph.graph import StateGraph, START, END, MessagesState
+
+from mcp_tools import get_tools
 
 # Loading env variables
 load_dotenv()
-
-
-# LLMs
-def _return_llms():
-
-    llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
-    llm_summarizer = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
-    #llm_with_tools = llm.bind_tools(tools)
-
-    return llm, llm_summarizer
-
-_llm, _llm_summarizer = _return_llms()
 
 def _format_messages(messages) -> str:
     lines = []
@@ -44,7 +35,22 @@ def _format_messages(messages) -> str:
 
 # ------------------------------------------------ Workflows
 
-def create_workflow(checkpointer):
+async def create_workflow(checkpointer):
+
+    # Tools
+    tools = await get_tools()
+
+    # LLMs
+    def _return_llms(tools):
+
+        llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
+        llm_summarizer = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
+        llm_with_tools = llm.bind_tools(tools)
+
+        return llm, llm_summarizer, llm_with_tools
+
+    _, _llm_summarizer, _llm_with_tools = _return_llms(tools)
+
     # LLM State
     class LLMState(MessagesState):
         summary: str
@@ -72,7 +78,7 @@ def create_workflow(checkpointer):
             "important tool results and unfinished tasks.\n"
             "Drop: greetings, filler, and anything no longer relevant.\n"
             "Be concise (under 200 words). Output only the summary text.\n\n"
-            f"EXISTING summary:\n{state.get("summary", "")}\n\n"
+            f"EXISTING summary:\n{state.get('summary', '')}\n\n"
             f"NEW MESSAGES:\n{_format_messages(old_messages)}\n\n"
         )
 
@@ -99,18 +105,18 @@ def create_workflow(checkpointer):
                 f"{summary}\n\n"
             )
 
-        response = await _llm.ainvoke(
+        response = await _llm_with_tools.ainvoke(
             [SystemMessage(content=system_prompt)] + state["messages"]
         )
 
         return {"messages": [response]}
 
     # Router
-    def route(state: LLMState) -> Literal["summarizer", "__end__"]:
+    def route(state: LLMState) -> Literal["tools", "summarizer", "__end__"]:
         messages = state.get("messages", [])
 
-        '''if messages[-1].tool_calls:
-            return "tools"'''
+        if messages[-1].tool_calls:
+            return "tools"
 
         if len(messages) > 70:
             return "summarizer"
@@ -123,10 +129,12 @@ def create_workflow(checkpointer):
     # Add Nodes
     graph.add_node("chat_node", chat_node)
     graph.add_node("summarizer", summarizer)
+    graph.add_node("tools", ToolNode(tools))
 
     # Add Edges
     graph.add_edge(START, "chat_node")
-    graph.add_conditional_edges("chat_node", route, ["summarizer", END])
+    graph.add_conditional_edges("chat_node", route, ["tools", "summarizer", END])
+    graph.add_edge("tools", "chat_node")
     graph.add_edge("summarizer", END)
 
     # Return compiled graph
