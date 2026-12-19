@@ -1,6 +1,8 @@
 from dotenv import load_dotenv
+from typing import Literal
 
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.messages import RemoveMessage, HumanMessage, AIMessage, ToolMessage, SystemMessage
 from langgraph.graph import StateGraph, START, END, MessagesState
 
 # Loading env variables
@@ -11,36 +13,121 @@ load_dotenv()
 def _return_llms():
 
     llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
+    llm_summarizer = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
     #llm_with_tools = llm.bind_tools(tools)
 
-    return llm
+    return llm, llm_summarizer
 
-_llm = _return_llms()
+_llm, _llm_summarizer = _return_llms()
+
+def _format_messages(messages) -> str:
+    lines = []
+    for m in messages:
+        if isinstance(m, HumanMessage):
+            lines.append("User: " + str(m.text))
+        elif isinstance(m, AIMessage):
+            if isinstance(m.content, str) and m.content:
+                lines.append("AI: " + str(m.content))
+            elif isinstance(m.content, list) and m.content:
+                for item in m.content_blocks:
+                    if item.get("type") == "text":
+                        lines.append("AI: " + str(item.get("text")))
+            if m.tool_calls:
+                for tc in m.tool_calls:
+                    lines.append(
+                        "Tool Call -> " + "Tool: " + str(tc["name"]) + " Args: " + str(tc["args"]) + " Id: " + str(tc["id"])
+                    )
+        elif isinstance(m, ToolMessage):
+            lines.append("Tool Result -> " + "Tool: " + str(m.name) + " Result: " + str(m.content)[:300] + " tool_call_id: " + str(m.tool_call_id))
+
+    return "\n".join(lines)
 
 # ------------------------------------------------ Workflows
 
 def create_workflow(checkpointer):
     # LLM State
     class LLMState(MessagesState):
-        pass
+        summary: str
 
+    # Summarizer Node -------------------
+    async def summarizer(state: LLMState):
+
+        summary = state.get("summary", "")
+        messages = state.get("messages", [])
+
+        cut = len(messages) - 50
+
+        while cut > 0 and not isinstance(messages[cut], HumanMessage):
+            cut -= 1
+
+        if cut <= 0:
+            return {}
+
+        old_messages = messages[:cut]
+
+        prompt = (
+            "You maintain a summary of conversation between user and Ai.\n"
+            "Merge the EXISTING SUMMARY with NEW MESSAGES into one updated summary.\n"
+            "Keep: user's name and personal details, preferences, goals, decisions, key facts,"
+            "important tool results and unfinished tasks.\n"
+            "Drop: greetings, filler, and anything no longer relevant.\n"
+            "Be concise (under 200 words). Output only the summary text.\n\n"
+            f"EXISTING summary:\n{state.get("summary", "")}\n\n"
+            f"NEW MESSAGES:\n{_format_messages(old_messages)}\n\n"
+        )
+
+        response = await _llm_summarizer.ainvoke(prompt)
+
+        remove_messages = [
+            RemoveMessage(id=m.id) for m in old_messages
+        ]
+
+        return {"summary": response.content, "messages": remove_messages} if isinstance(response.content, str) else {"summary": response.text, "messages": remove_messages}
 
     # Chat Node -------------------
     async def chat_node(state: LLMState):
 
-        response = await _llm.ainvoke(state["messages"])
+        summary = state.get("summary", "")
+
+        system_prompt = "You are helpfull AI Assistant.\n"
+        
+        if summary:
+            system_prompt += (
+                "\n\nSUMMARY OF EARLIER CONVERSATION "
+                "(older messages were removed to save context; treat this as known"
+                " context):\n"
+                f"{summary}\n\n"
+            )
+
+        response = await _llm.ainvoke(
+            [SystemMessage(content=system_prompt)] + state["messages"]
+        )
 
         return {"messages": [response]}
+
+    # Router
+    def route(state: LLMState) -> Literal["summarizer", "__end__"]:
+        messages = state.get("messages", [])
+
+        '''if messages[-1].tool_calls:
+            return "tools"'''
+
+        if len(messages) > 70:
+            return "summarizer"
+
+        return END
 
     # Graph
     graph = StateGraph(LLMState)
 
     # Add Nodes
     graph.add_node("chat_node", chat_node)
+    graph.add_node("summarizer", summarizer)
 
     # Add Edges
     graph.add_edge(START, "chat_node")
-    graph.add_edge("chat_node", END)
+    graph.add_conditional_edges("chat_node", route, ["summarizer", END])
+    graph.add_edge("summarizer", END)
 
     # Return compiled graph
     return graph.compile(checkpointer=checkpointer)
