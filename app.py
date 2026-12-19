@@ -1,11 +1,57 @@
+import asyncio
+import os
+import sys
+
 import chainlit as cl
-from graph import workflow
+from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
+
+from graph import create_workflow
+
+if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
+pool: AsyncConnectionPool | None = None
+workflow = None
+
+@cl.on_app_startup
+async def on_startup():
+    global pool, workflow
+    pool = AsyncConnectionPool(
+        conninfo=os.environ["DDATABASE_URL"],
+        min_size=2,
+        max_size=5,
+        open=False,
+        kwargs={
+            "autocommit": True,
+            "row_factory": dict_row,
+            "prepare_threshold": 0
+        }
+    )
+
+    await pool.open()
+    checkpointer = AsyncPostgresSaver(pool)
+    await checkpointer.setup()
+    workflow = create_workflow(checkpointer)
+
+@cl.on_app_shutdown
+async def on_shutdown():
+    if pool:
+        await pool.close()
+
+@cl.on_chat_start
+async def on_start():
+    thread_id = cl.context.session.thread_id
+    config = {"configurable": {"thread_id": thread_id}}
+    cl.user_session.set("config", config)
 
 @cl.on_message
-async def on_message():
-    prompt = "hello, how are you dear?"
-
-    response = await workflow.ainvoke({"messages": [prompt]})
+async def on_message(message: cl.Message):
+    config = cl.user_session.get("config")
+    response = await workflow.ainvoke({"messages": [HumanMessage(content=message.content)]}, config=config)
     reply = response["messages"][-1].text
 
     await cl.Message(content=reply).send()

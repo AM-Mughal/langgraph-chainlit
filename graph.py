@@ -19,7 +19,7 @@ _llm = _return_llms()
 
 # ------------------------------------------------ Workflows
 
-def _create_workflow(llm):
+def create_workflow(checkpointer):
     # LLM State
     class LLMState(MessagesState):
         pass
@@ -28,7 +28,7 @@ def _create_workflow(llm):
     # Chat Node -------------------
     async def chat_node(state: LLMState):
 
-        response = await llm.ainvoke(state["messages"])
+        response = await _llm.ainvoke(state["messages"])
 
         return {"messages": [response]}
 
@@ -43,9 +43,7 @@ def _create_workflow(llm):
     graph.add_edge("chat_node", END)
 
     # Return compiled graph
-    return graph.compile()
-
-workflow = _create_workflow(_llm)
+    return graph.compile(checkpointer=checkpointer)
 
 
 
