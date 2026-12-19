@@ -1,35 +1,34 @@
+from dotenv import load_dotenv
+
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END, MessagesState
-
-
-from dotenv import load_dotenv
 
 # Loading env variables
 load_dotenv()
 
 
 # LLMs
-def return_llms():
+def _return_llms():
 
     llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
     #llm_with_tools = llm.bind_tools(tools)
 
     return llm
 
-llm = return_llms()
+_llm = _return_llms()
 
 # ------------------------------------------------ Workflows
 
-def create_workflow():
+def _create_workflow(llm):
     # LLM State
     class LLMState(MessagesState):
         pass
 
 
     # Chat Node -------------------
-    def chat_node(state: LLMState):
+    async def chat_node(state: LLMState):
 
-        response = llm.invoke(state["messages"])
+        response = await llm.ainvoke(state["messages"])
 
         return {"messages": [response]}
 
@@ -45,6 +44,8 @@ def create_workflow():
 
     # Return compiled graph
     return graph.compile()
+
+workflow = _create_workflow(_llm)
 
 
 
