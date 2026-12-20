@@ -3,6 +3,8 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.types import interrupt, Command
 import chainlit as cl
 
+from stream import run_stream
+
 def wrap_sensitive_tool(tool: BaseTool) -> StructuredTool:
     async def wrapped_tool(**kwargs):
 
@@ -35,7 +37,7 @@ async def _ask_for_approval(t: dict) -> str:
     
     return "y" if response and response.get("name") == "approve" else "n"
 
-async def handle_interrupts(workflow, config, response):
+async def handle_interrupts(workflow, config, tool_args: dict[str, dict]):
     snapshot = await workflow.aget_state(config)
 
     while snapshot.interrupts:
@@ -43,8 +45,6 @@ async def handle_interrupts(workflow, config, response):
         for tool in snapshot.interrupts:
             answers[tool.id] = await _ask_for_approval(tool.value)
 
-        response = await workflow.ainvoke(Command(resume=answers), config=config)
+        await run_stream(input_=Command(resume=answers), workflow=workflow, config=config, tool_args=tool_args)
         snapshot = await workflow.aget_state(config)
-
-    return response
             
