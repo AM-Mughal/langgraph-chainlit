@@ -43,8 +43,8 @@ async def create_workflow(checkpointer):
     # LLMs
     def _return_llms(tools):
 
-        llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
-        llm_summarizer = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite")
+        llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite", thinking_level="medium", include_thoughts=True)
+        llm_summarizer = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite", thinking_level="minimal")
         llm_with_tools = llm.bind_tools(tools)
 
         return llm, llm_summarizer, llm_with_tools
