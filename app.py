@@ -12,6 +12,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from graph import create_workflow
+from interrupts import handle_interrupts
 
 # Load .env variables
 load_dotenv()
@@ -77,6 +78,12 @@ async def on_resume(thread: ThreadDict):
 async def on_message(message: cl.Message):
     config = cl.user_session.get("config")
     response = await workflow.ainvoke({"messages": [HumanMessage(content=message.content)]}, config=config)
-    reply = response["messages"][-1].text
+    
+    snapshot = await workflow.aget_state(config)
 
-    await cl.Message(content=reply).send()
+    
+    response = await handle_interrupts(workflow, config, response)
+   
+    reply = response["messages"][-1].text
+    if reply:
+        await cl.Message(content=reply).send()
