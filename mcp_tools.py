@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from interrupts import wrap_sensitive_tool
 
 # Load .env variables
 load_dotenv()
@@ -10,7 +11,7 @@ _ALLOWED_TOOLS = [
     "search_repositories",
     "search_code",
     "get_file_contents",
-    
+
     "get_current_time",
     "generate_uuid",
     "hash_sha256",
@@ -25,6 +26,11 @@ _ALLOWED_TOOLS = [
     "get_calculator_schema",
     "calculate"
 
+]
+
+_SENSITIVE_TOOLS = [
+    "lookup_network",
+    "get_file_contents",
 ]
 
 # MCP Client
@@ -50,7 +56,7 @@ async def get_tools():
 
     mcp_tools = await _mcp_client.get_tools()
 
-    tools = [t for t in mcp_tools if t.name in _ALLOWED_TOOLS]
+    tools = [wrap_sensitive_tool(t) if t.name in _SENSITIVE_TOOLS else t for t in mcp_tools if t.name in _ALLOWED_TOOLS]
 
     return tools
 
