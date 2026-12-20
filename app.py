@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 import os
 import sys
 
@@ -13,6 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from graph import create_workflow
 from interrupts import handle_interrupts
+from stream import run_stream
 
 # Load .env variables
 load_dotenv()
@@ -30,12 +32,17 @@ def auth_callback(username: str, password: str):
         return cl.User(identifier="admin", metadata={"role": "admin"})
     return None
 
+class FixedSQLAlchemyDataLayer(SQLAlchemyDataLayer):
+    async def get_current_timestamp(self) -> str:
+        return datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z"
+
 @cl.data_layer
 def data_layer():
      asyncpg_url = os.environ["DDATABASE_URL"].replace(
           "postgresql://", "postgresql+asyncpg://", 1
      )
-     return SQLAlchemyDataLayer(conninfo=asyncpg_url)
+     #return SQLAlchemyDataLayer(conninfo=asyncpg_url)
+     return FixedSQLAlchemyDataLayer(conninfo=asyncpg_url)
 
 @cl.on_app_startup
 async def on_startup():
@@ -67,6 +74,7 @@ async def on_start():
     thread_id = cl.context.session.thread_id
     config = {"configurable": {"thread_id": thread_id}}
     cl.user_session.set("config", config)
+    print("THREAD ID:", thread_id)
 
 @cl.on_chat_resume
 async def on_resume(thread: ThreadDict):
@@ -77,13 +85,12 @@ async def on_resume(thread: ThreadDict):
 @cl.on_message
 async def on_message(message: cl.Message):
     config = cl.user_session.get("config")
-    response = await workflow.ainvoke({"messages": [HumanMessage(content=message.content)]}, config=config)
-    
-    snapshot = await workflow.aget_state(config)
+    tool_args: dict[str, dict] = {}
+    await run_stream(
+        input_={"messages": [HumanMessage(content=message.content)]},
+        workflow=workflow,
+        config=config,
+        tool_args=tool_args
+    )
 
-    
-    response = await handle_interrupts(workflow, config, response)
-   
-    reply = response["messages"][-1].text
-    if reply:
-        await cl.Message(content=reply).send()
+    await handle_interrupts(workflow, config, tool_args)
