@@ -9,7 +9,22 @@ load_dotenv()
 _ALLOWED_TOOLS = [
     "search_repositories",
     "search_code",
-    "get_file_contents"
+    "get_file_contents",
+    
+    "get_current_time",
+    "generate_uuid",
+    "hash_sha256",
+    "verify_hash",
+    "generate_random",
+    "lookup_network",
+    "list_timezones",
+    "get_time_in_timezone",
+    "convert_timezone",
+
+    "list_calculators",
+    "get_calculator_schema",
+    "calculate"
+
 ]
 
 # MCP Client
@@ -20,6 +35,14 @@ _mcp_client = MultiServerMCPClient({
         "headers": {
             "Authorization": f"Bearer {os.environ["GITHUB_PERSONAL_ACCESS_TOKEN"]}"
         }
+    },
+    "aisense": {
+        "transport": "http",
+        "url": "https://aisenseapi.com/mcp"
+    },
+    "calculator": {
+        "transport": "http",
+        "url": "https://mcpcalc.com/api/v1/mcp",
     }
 })
 
