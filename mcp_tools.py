@@ -24,7 +24,8 @@ _ALLOWED_TOOLS = [
 
     "list_calculators",
     "get_calculator_schema",
-    "calculate"
+    "calculate",
+    "calculate_cas"
 
 ]
 
