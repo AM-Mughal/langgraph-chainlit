@@ -69,14 +69,16 @@ async def run_stream(input_, workflow, config, tool_args: dict[str, dict]):
 
                     for m in messages:
                         if isinstance(m, ToolMessage):
-                            async with cl.Step(name="tool", type="tool") as step:
-                                args = tool_args.pop(m.tool_call_id)
+                            #async with cl.Step(name="tool", type="tool") as step:
+                            # Fix: name=m.name
+                            async with cl.Step(name=m.name, type="tool") as step:
+                                args = tool_args.pop(m.tool_call_id, None)
                                 step.input = json.dumps(args, indent=2) if args else ""
                                 step.output = str(m.content)[:300]
 
     if thinking is not None:
-        await thinking.send()
         thinking.end = utc_now()
+        await thinking.send()
         thinking = None
     if msg is not None:
         await msg.send()
