@@ -1,3 +1,5 @@
+import os
+import asyncio
 from typing import TypedDict
 
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
@@ -41,16 +43,16 @@ class CRAGSchema(TypedDict):
     k: int
 
 # Nodes
-def _retrieval(state: CRAGSchema):
-    results = _vectorstore.similarity_search_with_score(query=state["query"], k=max(1, min(5, state["k"])))
+async def _retrieval(state: CRAGSchema):
+    results = await _vectorstore.asimilarity_search_with_score(query=state["query"], k=max(1, min(5, state["k"])))
     docs = [doc for doc, _ in results] # _ = similarity score
     print(f"[Retrieved]        {len(docs)}/{state['k']}")
     return {"documents": docs}
 
-def _grader(state: CRAGSchema):
+async def _grader(state: CRAGSchema):
 
     docs = state["documents"]
-    passages = "\n\n".join([f"Passage: {i}\nSource: (File: {doc.metadata.get('source')}, Page: {doc.metadata.get("page")})\nContent: {doc.page_content}" for i, doc in enumerate(docs, start=1)])
+    passages = "\n\n".join([f"Passage: {i}\nSource: (File: {os.path.basename(doc.metadata.get('source'))}, Page: {doc.metadata.get("page")})\nContent: {doc.page_content}" for i, doc in enumerate(docs, start=1)])
 
     prompt = (
         "You will compare the question with the passages. Each Passage has its own number. "
@@ -61,7 +63,7 @@ def _grader(state: CRAGSchema):
         f"Passages: {passages}\n"
     )
     
-    result = _grader_llm.invoke(prompt)
+    result = await _grader_llm.ainvoke(prompt)
 
     if result is None:
         relevant_docs_ids = range(1, len(docs) + 1)
@@ -72,7 +74,7 @@ def _grader(state: CRAGSchema):
     print(f"[RELEVANT]        {len(relevant)}/{len(docs)}")
     return {"relevant": relevant}
 
-def _rewrite(state: CRAGSchema):
+async def _rewrite(state: CRAGSchema):
     prompt = (
         "Rephrase a search query for document retrieval. You are NOT answering the question.\n"
         "Rules:\n"
@@ -87,7 +89,7 @@ def _rewrite(state: CRAGSchema):
         f"PREVIOUS QUERY: {state['query']}"
     )
 
-    result = _rewrite_llm.invoke(prompt)
+    result = await _rewrite_llm.ainvoke(prompt)
     text = result.content if isinstance(result.content, str) else result.text
     retries = state.get("retries", 0)
     print(f"[REWRITE]        {text} - Retries: {retries + 1}/3")
@@ -102,8 +104,26 @@ def _tools_condition(state: CRAGSchema):
 
 # Graph
 _graph = StateGraph(CRAGSchema)
-_graph.add_node("retrieval", _retrieval)
-_graph.add_node("grader", _grader)
+_graph.add_node(
+    "retrieval", 
+    _retrieval,
+    retry_policy=RetryPolicy(
+    max_attempts=4,
+    initial_interval=2.0,
+    backoff_factor=2.0,
+    retry_on=GoogleGenerativeAIError
+    )
+)
+_graph.add_node(
+    "grader",
+    _grader,
+    retry_policy=RetryPolicy(
+    max_attempts=4,
+    initial_interval=2.0,
+    backoff_factor=2.0,
+    retry_on=GoogleGenerativeAIError
+)
+)
 _graph.add_node(
     "rewrite",
     _rewrite,
@@ -122,11 +142,11 @@ _graph.add_edge("rewrite", "retrieval")
 
 crag = _graph.compile()
 
-def main():
+async def main():
 
     '''query = "What is the capital of PAKISTAN?"
 
-    results = crag.invoke({"query": query, "question": query, "k": 3})
+    results = await crag.ainvoke({"query": query, "question": query, "k": 3})
 
     # Retrieved
     print("Retrieved: ")
@@ -141,7 +161,7 @@ def main():
         print(f"Doc {i} - (Source: {doc.metadata.get('source')}, Page: {doc.metadata.get('page')})")'''
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
 
 
 
