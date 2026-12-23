@@ -14,7 +14,7 @@ _client = chromadb.PersistentClient(path="./chroma_db")
 
 # Collection
 _collection = _client.get_or_create_collection(
-    name="langgarph_chainlit_embeddings",
+    name="langgraph_chainlit_embeddings", # Fix: langgarph_ to langgraph_
     metadata={"hnsw:space": "cosine"}
     )
 
