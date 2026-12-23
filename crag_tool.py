@@ -46,7 +46,8 @@ crag_tool = StructuredTool.from_function(
         "Original Query may be rewritten multiple times for broader search automatically in the tool. "
         "Though you can call this tool again if query is flase or searching other things but do not call "
         "this tool multiple times for same query because query is rewritten automatically in this tool "
-        "for searching to maximize search retrievel."
+        "for searching to maximize search retrievel. "
+        "Always give reference (provided in results, source and page number) to user."
     ),
     args_schema=CRAGSchema
 )
