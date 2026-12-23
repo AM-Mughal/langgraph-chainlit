@@ -1,7 +1,9 @@
 from typing import TypedDict
 
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain_google_genai._common import GoogleGenerativeAIError
 from langgraph.graph import StateGraph,  START, END
+from langgraph.types import RetryPolicy
 from langchain_core.documents import Document
 from langchain_chroma import Chroma
 from pydantic import BaseModel, Field
@@ -20,6 +22,8 @@ class GraderSchema(BaseModel):
 # LLMs
 _embedding_function = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001", output_dimensionality=768)
 _grader_llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", timeout=15, max_retries=3).with_structured_output(GraderSchema)
+_rewrite_llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", timeout=15, max_retries=3)
+
 
 # Vector Store
 _vectorstore = Chroma(
@@ -33,6 +37,7 @@ class CRAGSchema(TypedDict):
     question: str
     documents: list[Document]
     relevant: list[Document]
+    retries: int
     k: int
 
 # Nodes
@@ -67,20 +72,59 @@ def _grader(state: CRAGSchema):
     print(f"[RELEVANT]        {len(relevant)}/{len(docs)}")
     return {"relevant": relevant}
 
+def _rewrite(state: CRAGSchema):
+    prompt = (
+        "Rephrase a search query for document retrieval. You are NOT answering the question.\n"
+        "Rules:\n"
+        "- Never add names, places, numbers, dates or facts that are not in the QUESTION.\n"
+        "- Do not guess what the answer might be.\n"
+        "- You may only swap words for synonyms, expand abbreviations, "
+        "or use the wording a formal document would use for the same concept.\n"
+        "Example: 'How much money did the company make?' -> "
+        "'company total revenue and net income'\n"
+        "Output only the query.\n\n"
+        f"QUESTION: {state['question']}\n"
+        f"PREVIOUS QUERY: {state['query']}"
+    )
+
+    result = _rewrite_llm.invoke(prompt)
+    text = result.content if isinstance(result.content, str) else result.text
+    retries = state.get("retries", 0)
+    print(f"[REWRITE]        {text} - Retries: {retries + 1}/3")
+    return {"query": str(text).strip(), "retries": retries + 1}
+
+def _tools_condition(state: CRAGSchema):
+    if state.get("relevant"):
+        return END
+    if state.get("retries", 0) >= 3:
+        return END
+    return "rewrite"
+
 # Graph
 _graph = StateGraph(CRAGSchema)
 _graph.add_node("retrieval", _retrieval)
 _graph.add_node("grader", _grader)
+_graph.add_node(
+    "rewrite",
+    _rewrite,
+    retry_policy=RetryPolicy(
+        max_attempts=4,
+        initial_interval=2.0,
+        backoff_factor=2.0,
+        retry_on=GoogleGenerativeAIError
+    )
+)
 
 _graph.add_edge(START, "retrieval")
 _graph.add_edge("retrieval", "grader")
-_graph.add_edge("grader", END)
+_graph.add_conditional_edges("grader", _tools_condition, ["rewrite", END])
+_graph.add_edge("rewrite", "retrieval")
 
 crag = _graph.compile()
 
 def main():
 
-    query = "What is the net income of pepsico in year 2022"
+    '''query = "What is the capital of PAKISTAN?"
 
     results = crag.invoke({"query": query, "question": query, "k": 3})
 
@@ -94,8 +138,7 @@ def main():
     print("Relevant: ")
     docs = results["relevant"]
     for i, doc in enumerate(docs, start=1):
-        print(f"Doc {i} - (Source: {doc.metadata.get('source')}, Page: {doc.metadata.get('page')})")
-
+        print(f"Doc {i} - (Source: {doc.metadata.get('source')}, Page: {doc.metadata.get('page')})")'''
 
 if __name__ == "__main__":
     main()
