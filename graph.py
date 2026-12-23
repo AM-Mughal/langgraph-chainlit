@@ -7,6 +7,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.graph import StateGraph, START, END, MessagesState
 
 from mcp_tools import get_tools
+from crag_tool import crag_tool
 
 # Loading env variables
 load_dotenv()
@@ -39,6 +40,7 @@ async def create_workflow(checkpointer):
 
     # Tools
     tools = await get_tools()
+    tools = tools + [crag_tool]
 
     # LLMs
     def _return_llms(tools):
