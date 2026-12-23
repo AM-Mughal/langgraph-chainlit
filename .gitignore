@@ -9,3 +9,8 @@ chainlit.md
 .chainlit/
 .files/
 .sql
+
+
+pdfs/
+chunks/
+embeddings/
