@@ -10,84 +10,86 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # configs
-EMBEDDING_MODEL = "gemini-embedding-001"
-OUTPUT_DIMENSIONALITY = 768
-BATCH_SIZE = 10
-TEST_LIMIT = False
-PAUSE_LIMIT = 5
+_EMBEDDING_MODEL = "gemini-embedding-001"
+_OUTPUT_DIMENSIONALITY = 768
+_BATCH_SIZE = 10
+_TEST_LIMIT = False
+_PAUSE_LIMIT = 5
 
 # Files
-CHUNK_FILE = Path("chunks/chunks.jsonl")
-EMBED_FILE = Path(f"embeddings/embedding_{EMBEDDING_MODEL}_{OUTPUT_DIMENSIONALITY}.jsonl")
-EMBED_FILE.parent.mkdir(parents=True, exist_ok=True)
+_CHUNK_FILE = Path("chunks/chunks.jsonl")
+_EMBED_FILE = Path(f"embeddings/embedding_{_EMBEDDING_MODEL}_{_OUTPUT_DIMENSIONALITY}.jsonl")
+_EMBED_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 # fingerprint
-def fingerprint(page_content):
+def _fingerprint(page_content):
     return hashlib.sha256(page_content.encode("utf-8")).hexdigest()[:32]
 
-embedding_ids = set()
-if EMBED_FILE.exists():
-    with EMBED_FILE.open("r", encoding="utf-8") as f:
+_embedding_ids = set()
+if _EMBED_FILE.exists():
+    with _EMBED_FILE.open("r", encoding="utf-8") as f:
         for line in f:
             if line.strip():
-                embedding_ids.add(json.loads(line).get("id"))
+                _embedding_ids.add(json.loads(line).get("id"))
 
-chunks = []
-with CHUNK_FILE.open("r", encoding="utf-8") as f:
+_chunks = []
+with _CHUNK_FILE.open("r", encoding="utf-8") as f:
     for line in f:
         line = json.loads(line)
         record = {
             "page_content": line.get("page_content", ""),
             "metadata": line.get("metadata", {})
         }
-        chunks.append(record)
+        _chunks.append(record)
 
-todo = {}
+_todo = {}
 
-for chunk in chunks:
+for chunk in _chunks:
     page_content = chunk.get("page_content", "")
     if len(page_content) < 30:
         continue
 
-    fp = fingerprint(page_content)
+    fp = _fingerprint(page_content)
     metadata = chunk.get("metadata", {})
 
-    if fp not in embedding_ids and fp not in todo:
-        todo[fp] = {"id": fp, "page_content": page_content, "metadata": metadata}
+    if fp not in _embedding_ids and fp not in _todo:
+        _todo[fp] = {"id": fp, "page_content": page_content, "metadata": metadata}
 
-data = list(todo.values())
+_data = list(_todo.values())
 
-if not data:
+if not _data:
     print("Nothing found to embed.")
     raise SystemExit
 
-if TEST_LIMIT:
-    data = data[:TEST_LIMIT]
+if _TEST_LIMIT:
+    _data = _data[:_TEST_LIMIT]
 
-tokens = sum([len(content.get("page_content")) for content in chunks]) // 4 # Roughly 4 charaters = 1 token
-batches = range(0, len(data), BATCH_SIZE)
-num_batches = len(batches)
+_tokens = sum([len(content.get("page_content")) for content in _chunks]) // 4 # Roughly 4 charaters = 1 token
+_batches = range(0, len(_data), _BATCH_SIZE)
+_num_batches = len(_batches)
 
-print("EST Tokens:", tokens, "Chunks:", len(chunks), "Batches:", num_batches)
-user_input = input("Allow? (y/n): ")
+print("EST Tokens:", _tokens, "Chunks:", len(_chunks), "Batches:", _num_batches)
+_user_input = input("Allow? (y/n): ")
 
-if user_input == 'n':
+if _user_input == 'n':
     print("Exit.")
     raise SystemExit
 
-embed = GoogleGenerativeAIEmbeddings(model=EMBEDDING_MODEL, output_dimensionality=OUTPUT_DIMENSIONALITY)
-
-with EMBED_FILE.open("a", encoding="utf-8") as file:
-    for i, START in enumerate(batches, start=1):
-        batch = data[START: START + BATCH_SIZE]
+_embed = GoogleGenerativeAIEmbeddings(model=_EMBEDDING_MODEL, output_dimensionality=_OUTPUT_DIMENSIONALITY)
+_total_time = 0
+with _EMBED_FILE.open("a", encoding="utf-8") as file:
+    for i, START in enumerate(_batches, start=1):
+        batch = _data[START: START + _BATCH_SIZE]
         texts = [text["page_content"] for text in batch]
 
         start = time.perf_counter()
         try:
-            embed_docs = embed.embed_documents(texts, batch_size=BATCH_SIZE)
+            embed_docs = _embed.embed_documents(texts, batch_size=_BATCH_SIZE)
         except Exception as e:
             print("Error:", str(e))
+            break
         elapsed = ((time.perf_counter()) - start)/60 # min
+        _total_time += elapsed
 
         for item, vec in zip(batch, embed_docs):
             record = {
@@ -99,9 +101,13 @@ with EMBED_FILE.open("a", encoding="utf-8") as file:
 
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-        print(f"[DONE] Batch {i}/{num_batches} EST Time: {elapsed:.4f} min")
-        if i < num_batches:
-            time.sleep(PAUSE_LIMIT)
+        file.flush()
+
+        print(f"[DONE] Batch {i}/{_num_batches} EST Time: {elapsed:.4f} min")
+        if i < _num_batches:
+            time.sleep(_PAUSE_LIMIT)
+
+print("Done.", f"({_total_time:.4f} min)")
 
 
 
