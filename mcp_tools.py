@@ -8,10 +8,13 @@ load_dotenv()
 
 # Allowed Tools
 _ALLOWED_TOOLS = [
+
+    # Github
     "search_repositories",
     "search_code",
     "get_file_contents",
 
+    # Aisense
     "get_current_time",
     "generate_uuid",
     "hash_sha256",
@@ -22,10 +25,21 @@ _ALLOWED_TOOLS = [
     "get_time_in_timezone",
     "convert_timezone",
 
+    # Mcpcalc
     "list_calculators",
     "get_calculator_schema",
     "calculate",
-    "calculate_cas"
+    "calculate_cas",
+
+    # Tavily
+    "tavily_search",
+    "tavily_extract",
+
+    # Sidetrip
+    "geocode_place",
+    "current_weather",
+    "air_quality",
+
 
 ]
 
@@ -50,7 +64,16 @@ _mcp_client = MultiServerMCPClient({
     "calculator": {
         "transport": "http",
         "url": "https://mcpcalc.com/api/v1/mcp",
-    }
+    },
+    "tavily": {
+        "transport": "http",
+        "url": f"https://mcp.tavily.com/mcp/?tavilyApiKey={os.environ['TAVILY_API_KEY']}"
+    },
+    "weather": {
+        "transport": "streamable_http",
+        "url": "https://demo-weather.sidetrip.ai/mcp"
+    },
+
 })
 
 async def get_tools():
