@@ -8,6 +8,7 @@ from langgraph.graph import StateGraph, START, END, MessagesState
 
 from mcp_tools import get_tools
 from crag_tool import crag_tool
+from github_subagent import build_github_subagent
 
 # Loading env variables
 load_dotenv()
@@ -41,6 +42,9 @@ async def create_workflow(checkpointer):
     # Tools
     tools = await get_tools()
     tools = tools + [crag_tool]
+
+    # Pass github tools only to github subagent
+    tools = tools[3:] + [build_github_subagent([tools[0], tools[1], tools[2]])]
 
     # LLMs
     def _return_llms(tools):
