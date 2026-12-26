@@ -190,7 +190,7 @@ Open a cmd, then run the following command:
 docker exec -i [container_name] psql -U [postgres_user] -d [database_name] < schema.sql
 
 ```
-or
+or powershell
 ```powershell
 Get-Content schema.sql | docker exec -i [container_name] psql -U [postgres_user] -d [database_name]
 ```
@@ -207,7 +207,7 @@ CHAINLIT_AUTH_SECRET=
 TAVILY_API_KEY=
 ```
 
-Run `chainlit create-secret` command for `CHAINLIT_AUTH_SECRET`. Use `127.0.0.1` instead of `localhost`.
+Run `chainlit create-secret` command for `CHAINLIT_AUTH_SECRET`. Use `127.0.0.1` instead of `localhost` otherwise you'll get error: None type has no attribute .astream().
  
 ### 5. Run
  
@@ -220,14 +220,14 @@ python to_chroma.py
 chainlit run app.py
 ```
 
-Demo User Credentials: Username `admin` and Password `admin`.
+**Demo User Credentials**: Username `admin` and Password `admin`.
  
 ## Screenshots
  
 <!-- ![Approval prompt](docs/approval.png) -->
  
 ## Limitations
- 
-- Gemini free-tier rate limits apply.
+
 - Retrieval accuracy has not been formally evaluated yet.
+- Upload file button is not added, do manual chunking, embedding and save to chroma_db using scripts (In `5. Run` Step).
  
