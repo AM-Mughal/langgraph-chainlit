@@ -97,7 +97,7 @@ docker run --name [container_name] -e POSTGRES_USER=[postgres_user] -e POSTGRES_
  
 ### 3. Create the chat history tables
  
-**Step 1:** Create a file named `schema.sql` in the project root and add the schema below to it.
+**Step 1:** Create a file named `schema.sql` if not already exists in the project root and add the schema below to it.
  
 <details>
 <summary><b>Show SQL schema</b></summary>
@@ -190,6 +190,7 @@ Open a cmd, then run the following command:
 docker exec -i [container_name] psql -U [postgres_user] -d [database_name] < schema.sql
 
 ```
+or
 ```powershell
 Get-Content schema.sql | docker exec -i [container_name] psql -U [postgres_user] -d [database_name]
 ```
