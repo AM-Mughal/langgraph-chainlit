@@ -43,8 +43,14 @@ async def create_workflow(checkpointer):
     tools = await get_tools()
     tools = tools + [crag_tool]
 
-    # Pass github tools only to github subagent
-    tools = tools[3:] + [build_github_subagent([tools[0], tools[1], tools[2]])]
+    # Bug: Passing Sensitive tool e.g., get_file_contents to github_subagent causes multiple approvals
+    # because github_subagent is stateless (no checkpointer) causing the graph to run from start resulting
+    # asking for approval again and again.
+    # Fix: Keeping sensitive tools only for main (supervisor) agent.
+    subagent_github_names = {"search_repositories", "search_code"}
+    github_subagent_tools = [t for t in tools if t.name in subagent_github_names]
+    main_tools = [t for t in tools if t.name not in subagent_github_names]
+    tools = main_tools + [build_github_subagent(github_subagent_tools)]
 
     # LLMs
     def _return_llms(tools):
