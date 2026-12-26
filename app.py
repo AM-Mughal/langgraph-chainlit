@@ -38,11 +38,12 @@ class FixedSQLAlchemyDataLayer(SQLAlchemyDataLayer):
 
 @cl.data_layer
 def data_layer():
-     asyncpg_url = os.environ["DDATABASE_URL"].replace(
-          "postgresql://", "postgresql+asyncpg://", 1
-     )
-     #return SQLAlchemyDataLayer(conninfo=asyncpg_url)
-     return FixedSQLAlchemyDataLayer(conninfo=asyncpg_url)
+    # Fix: DDATABASE_URL -> DATABASE_URL
+    asyncpg_url = os.environ["DATABASE_URL"].replace(
+        "postgresql://", "postgresql+asyncpg://", 1
+    )
+    #return SQLAlchemyDataLayer(conninfo=asyncpg_url)
+    return FixedSQLAlchemyDataLayer(conninfo=asyncpg_url)
 
 @cl.on_app_startup
 async def on_startup():
