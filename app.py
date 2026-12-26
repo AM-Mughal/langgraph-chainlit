@@ -49,7 +49,8 @@ def data_layer():
 async def on_startup():
     global pool, workflow
     pool = AsyncConnectionPool(
-        conninfo=os.environ["DDATABASE_URL"],
+        # Fix: DDATABASE_URL -> DATABASE_URL
+        conninfo=os.environ["DATABASE_URL"],
         min_size=2,
         max_size=5,
         open=False,
