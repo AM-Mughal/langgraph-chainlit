@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS feedbacks (
 Schema: [official Chainlit docs](https://docs.chainlit.io/data-layers/sqlalchemy).
 
 **Step 2:**
-Open a cmd, then run the following command:
+Open cmd, then run the following command:
  
 ```cmd
 docker exec -i [container_name] psql -U [postgres_user] -d [database_name] < schema.sql
