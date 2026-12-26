@@ -71,7 +71,7 @@ langgraph-checkpoint-postgres==3.2.1
 langgraph-checkpoint-sqlite==3.1.3
 langgraph-prebuilt==1.1.1
 numpy==2.5.4
-psycopg==3.3.9
+psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
 pydantic==2.14.2
 python-dotenv==1.2.4
@@ -186,9 +186,12 @@ Schema: [official Chainlit docs](https://docs.chainlit.io/data-layers/sqlalchemy
 **Step 2:**
 Open a cmd, then run the following command:
  
-```powershell
+```cmd
 docker exec -i [container_name] psql -U [postgres_user] -d [database_name] < schema.sql
 
+```
+```powershell
+Get-Content schema.sql | docker exec -i [container_name] psql -U [postgres_user] -d [database_name]
 ```
  
 ### 4. Configure environment variables
@@ -200,7 +203,10 @@ GOOGLE_API_KEY=
 DATABASE_URL=postgresql://[username]:[password]@localhost:5432/[database]
 GITHUB_PERSONAL_ACCESS_TOKEN=
 CHAINLIT_AUTH_SECRET=
+TAVILY_API_KEY=
 ```
+
+Run `chainlit create-secret` command for `CHAINLIT_AUTH_SECRET`
  
 ### 5. Run
  
