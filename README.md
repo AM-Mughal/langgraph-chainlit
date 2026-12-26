@@ -201,13 +201,13 @@ Create a `.env` file:
  
 ```env
 GOOGLE_API_KEY=
-DATABASE_URL=postgresql://[username]:[password]@localhost:5432/[database]
+DATABASE_URL=postgresql://[username]:[password]@127.0.0.1:5432/[database]
 GITHUB_PERSONAL_ACCESS_TOKEN=
 CHAINLIT_AUTH_SECRET=
 TAVILY_API_KEY=
 ```
 
-Run `chainlit create-secret` command for `CHAINLIT_AUTH_SECRET`
+Run `chainlit create-secret` command for `CHAINLIT_AUTH_SECRET`. Use `127.0.0.1` instead of `localhost`.
  
 ### 5. Run
  
@@ -219,6 +219,8 @@ python embeddings.py
 python to_chroma.py
 chainlit run app.py
 ```
+
+Demo User Credentials: Username `admin` and Password `admin`.
  
 ## Screenshots
  
