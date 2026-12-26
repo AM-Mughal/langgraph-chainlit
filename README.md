@@ -19,16 +19,15 @@ A chat assistant that answers questions, built with LangGraph and Chainlit.
 flowchart TD
     U["User"] --> C["Chainlit UI"]
     C --> M["Main agent"]
-    M --> L["Local tools"]
+    M --> H{"Sensitive tool?"}
+    H -->|Yes| A["Human approval"]
+    A --> L["MCP / Local / sensitive tools"]
+    H -->|No| L
     M --> R["CRAG tool"]
     M --> G["GitHub subagent"]
-    G --> H{"Sensitive?"}
-    H -->|Yes| A["Human approval"]
-    A --> S["GitHub MCP"]
-    H -->|No| S
+    G --> S["GitHub MCP (read-only)"]
     R --> V[("ChromaDB")]
     M --> P[("PostgreSQL")]
-```
  
 ## Technologies
  
