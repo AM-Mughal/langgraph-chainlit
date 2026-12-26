@@ -220,11 +220,12 @@ python to_chroma.py
 chainlit run app.py
 ```
 
-**Demo User Credentials**: Username `admin` and Password `admin`.
+**Demo user login credentials**: Username `admin` and Password `admin`.
  
-## Screenshots
- 
-<!-- ![Approval prompt](docs/approval.png) -->
+## Video
+
+https://github.com/user-attachments/assets/1e4cd671-9dd7-4069-9762-f8d2ce8ba7c6
+
  
 ## Limitations
 
