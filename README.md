@@ -44,12 +44,13 @@ Python, LangGraph, LangChain, Chainlit, Gemini, ChromaDB, PostgreSQL, Docker and
 ### 1. Install
  
 ```powershell
-git clone https://github.com/AM-Mughal/YOUR_REPO.git
-cd YOUR_REPO
+git clone https://github.com/AM-Mughal/langgraph-chainlit.git
+cd langgraph-chainlit
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+If running `.\.venv\Scripts\Activate.ps1` gives error run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` and try again.
  
 <details>
 <summary><b>Main packages</b></summary>
