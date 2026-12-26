@@ -7,15 +7,19 @@ def build_github_subagent(github_tools):
         model=ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite"),
         tools=github_tools,
         system_prompt=(
-            "You handle GitHub tasks using your tools. Never invent repository "
-            "names or results. Report what you did, or what information is missing."
+            "You handle GitHub search tasks using your tools (searching repositories "
+            "and code). Never invent repository names, file paths, or results. "
+            "When file contents are needed, report the exact owner, repo, and file path "
+            "so the main assistant can call get_file_contents directly. "
+            "Report what you did, or what information is missing."
         )
     )
 
     @tool
     async def github_subagent(task: str) -> str:
-        """Handle GitHub work such as repositories, issues and pull requests.
-        Give a self-contained task, including owner and repo names."""
+        """Search GitHub repositories and code. Give a self-contained task,
+        including owner and repo names when known. Does NOT read file contents directly;
+        use get_file_contents after getting the owner, repo, and file path."""
         result = await agent.ainvoke(
             {"messages": [{"role": "user", "content": task}]},
             config={"recursion_limit": 15}
