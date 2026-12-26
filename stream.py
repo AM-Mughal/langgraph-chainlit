@@ -82,7 +82,8 @@ async def run_stream(input_, workflow, config, tool_args: dict[str, dict]):
         thinking = None
     if msg is not None:
         await msg.send()
-        send = None
+        # Bug: send = None
+        msg = None
 
             
 
