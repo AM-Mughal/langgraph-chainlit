@@ -21,13 +21,14 @@ flowchart TD
     C --> M["Main agent"]
     M --> H{"Sensitive tool?"}
     H -->|Yes| A["Human approval"]
-    A --> L["Local and sensitive tools"]
+    A --> L["Local / MCPs / sensitive tools"]
     H -->|No| L
     M --> R["CRAG tool"]
     M --> G["GitHub subagent"]
     G --> S["GitHub MCP - read-only"]
     R --> V[("ChromaDB")]
     M --> P[("PostgreSQL")]
+```
  
 ## Technologies
  
